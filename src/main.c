@@ -18,11 +18,27 @@
 #include <string.h>
 
 /*
+New Include
+*/
+#include <limits.h>
+extern char **environ;
+/*
   Function Declarations for builtin shell commands:
  */
+#define LSH_HISTORY_SIZE 100
+
+char *lsh_history[LSH_HISTORY_SIZE];
+int lsh_history_count = 0;
+
 int lsh_cd(char **args);
 int lsh_help(char **args);
 int lsh_exit(char **args);
+
+/*New commands */
+int lsh_pwd(char **args);
+int lsh_echo(char **args);
+int lsh_history_builtin(char **args);
+int lsh_env(char **args);
 
 /*
   List of builtin commands, followed by their corresponding functions.
@@ -30,13 +46,21 @@ int lsh_exit(char **args);
 char *builtin_str[] = {
   "cd",
   "help",
-  "exit"
+  "exit",
+  "pwd",
+  "echo",
+  "history",
+  "env"
 };
 
 int (*builtin_func[]) (char **) = {
   &lsh_cd,
   &lsh_help,
-  &lsh_exit
+  &lsh_exit,
+  &lsh_pwd,
+  &lsh_echo,
+  &lsh_history_builtin,
+  &lsh_env
 };
 
 int lsh_num_builtins() {
@@ -92,6 +116,75 @@ int lsh_help(char **args)
 int lsh_exit(char **args)
 {
   return 0;
+}
+/*New Functions ADd*/
+int lsh_pwd(char **args)
+{
+  char cwd[PATH_MAX];
+
+  if (args[1] != NULL) {
+    fprintf(stderr, "lsh: pwd: too many arguments\n");
+    return 1;
+  }
+
+  if (getcwd(cwd, sizeof(cwd)) != NULL) {
+    printf("%s\n", cwd);
+  } else {
+    perror("lsh: pwd");
+  }
+
+  return 1;
+}
+
+int lsh_echo(char **args)
+{
+  int i = 1;
+
+  while (args[i] != NULL) {
+    printf("%s", args[i]);
+
+    if (args[i + 1] != NULL) {
+      printf(" ");
+    }
+
+    i++;
+  }
+
+  printf("\n");
+  return 1;
+}
+
+int lsh_history_builtin(char **args)
+{
+  int i;
+
+  if (args[1] != NULL) {
+    fprintf(stderr, "lsh: history: too many arguments\n");
+    return 1;
+  }
+
+  for (i = 0; i < lsh_history_count; i++) {
+    printf("%d %s\n", i + 1, lsh_history[i]);
+  }
+
+  return 1;
+}
+
+int lsh_env(char **args)
+{
+  int i = 0;
+
+  if (args[1] != NULL) {
+    fprintf(stderr, "lsh: env: too many arguments\n");
+    return 1;
+  }
+
+  while (environ[i] != NULL) {
+    printf("%s\n", environ[i]);
+    i++;
+  }
+
+  return 1;
 }
 
 /**
@@ -256,6 +349,12 @@ void lsh_loop(void)
   do {
     printf("> ");
     line = lsh_read_line();
+    if (line != NULL && strlen(line) > 0) {
+      if (lsh_history_count < LSH_HISTORY_SIZE) {
+        lsh_history[lsh_history_count] = strdup(line);
+        lsh_history_count++;
+      }
+    }
     args = lsh_split_line(line);
     status = lsh_execute(args);
 
